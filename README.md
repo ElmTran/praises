@@ -1,120 +1,52 @@
-<h3 align="center">Praises</h3>
+# Praises
 
-  <p align="center">
-    Praises is a text-to-speech tool that can help you read text easily.
-    <br />
-    <br />
-    English
-    ·
-    <a href="https://github.com/ElmTran/praises/blob/master/README.zh-CN.md">简体中文</a>
-    ·
-    <a href="https://github.com/ElmTran/praises/issues/new?labels=bug&template=bug-report---.md">Report Bug</a>
-    ·
-    <a href="https://github.com/ElmTran/praises/issues/new?labels=enhancement&template=feature-request---.md">Request Feature</a>
-  </p>
+English · [简体中文](README.zh-CN.md) · [Download for Windows](https://github.com/ElmTran/praises/releases/latest) · [Report a bug](https://github.com/ElmTran/praises/issues/new?labels=bug&template=bug-report---.md)
 
-## Download
+Praises is a Windows text-to-speech app. Paste a script or select text in another app, choose a voice, then listen and export the audio. The interface is available in English and Simplified Chinese.
 
-You can download the latest version from the [release page](https://github.com/ElmTran/praises/releases).
+![Praises speech studio with the text editor, voice controls and audio player](image/README/homepage.png)
 
-## Usage
+## Get started
 
-### Home Page
+1. Download the **x64 setup EXE** or **MSI** from the [latest release](https://github.com/ElmTran/praises/releases/latest). Install just one of them.
+2. Leave **Microsoft Edge** selected to try it without an API key. Click **Try a sample** or paste your own text.
+3. Choose a language and speaker. Click **Generate speech** or press **Ctrl + Enter**.
+4. Use the player to listen, skip five seconds in either direction or adjust the volume. **Export audio** saves the returned MP3 or WAV file without converting it.
 
-![Home Page](./image/README/hompage.png)
+## Choose an engine
 
-- API Selection: select the API to convert text to speech. Edge, Azure(requires subscription key and region) and TikTok are supported.
+| Engine | What you need | Controls |
+| --- | --- | --- |
+| Microsoft Edge | No API key | Language, speaker, rate, pitch and voice presets |
+| Azure Speech | [Speech resource](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/get-started-text-to-speech?tabs=windows%2Cterminal&pivots=programming-language-csharp#prerequisites) region and subscription key | Voice presets, rate, pitch, SSML, and styles or roles where supported |
+| TikTok | No API key; uses a third-party service | Language and speaker |
+| Qwen TTS | DashScope API key for the China endpoint | Model and speaker |
 
-- Text Input: input the text to convert to speech.
+**Text and SSML** keep separate drafts while the app is open. In SSML mode the markup controls the voice and prosody. Edge may reject custom SSML with HTTP 403, and not all listed voices are available. Use Azure for custom markup, or switch back to Text and try another Edge voice.
 
-- Language: select the language of the text.
+## Settings and shortcuts
 
-- Speaker: select the speaker of the speech.
+![Settings for interface language, autoplay, the selection shortcut and API credentials](image/README/setting.png)
 
-- Style: select the style of the speech.
+- **Read selected text:** click the shortcut field, then press a modifier (Ctrl, Alt or Shift) and a letter. Select text in another app and press that shortcut to generate speech without replacing your draft. Enable **Play audio after generation** to listen immediately.
+- **Save a voice:** in Edge or Azure text mode, choose a speaker, adjust the controls and click **Save** next to **Voice presets**. Name the preset to reuse it later.
+- **System tray:** the title bar's close button hides Praises. Double-click its tray icon to restore it, or choose **Quit** from the tray menu to exit.
 
-- Rate: preset the speed of the speech.
+**Privacy:** synthesis requires an internet connection. Praises sends the text or SSML you submit, including selections triggered by your shortcut, to the chosen service. TikTok requests go through `tiktok-tts.weilnet.workers.dev`. API keys are stored in the local configuration file (`%APPDATA%\com.praises.app\.config.dat`) in plain text. Do not share that file.
 
-- Pitch: preset the pitch of the speech.
+## Run from source
 
-- Template: the template of the preset(only available when using Azure API and Edge API). Allow you to create your own preset. Use Save to save the preset.
+On Windows, install the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/), including Rust, the MSVC C++ build tools and WebView2. Use Node.js 24 LTS or newer and the pnpm version pinned in `package.json`.
 
-- Convert: convert the text to speech. If Autoplay is enabled, the speech will be played automatically.
+```sh
+pnpm install --frozen-lockfile
+pnpm tauri dev
+```
 
-### Setting Page
+Use `pnpm tauri build` to create Windows installers. `pnpm dev` alone is a browser preview without native speech synthesis, global shortcuts or persistent settings.
 
-![Setting Page](./image/README/setting.png)
+## License and credits
 
-- Region: the region of the Azure API.
+[MIT](LICENSE) · Inspired by [tts-vue](https://github.com/LokerL/tts-vue). Built with [Tauri](https://tauri.app/), [Vue](https://vuejs.org/), [Pinia](https://pinia.vuejs.org/) and [Element Plus](https://element-plus.org/en-US/).
 
-- Subscription Key: the subscription key of the Azure API.
-
-- Language: the language of application.
-
-- Autoplay: whether to autoplay the speech when converting text to speech.
-
-- Listening Shortcut: the shortcut key to listen the selected text.
-
-### Notice
-
-- When using Microsoft Edge as the API, not all voices are supported. Supported voices will be separated later.
-
-- Azure API requires subscription key and region. You can get help from [here](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/get-started-text-to-speech?tabs=windows%2Cterminal&pivots=programming-language-csharp#prerequisites).
-
-## Roadmap
-
-- [x] Azure API
-
-- [x] Edge API
-
-- [x] i18n
-
-- [ ] ~~ChatTTS API~~
-
-- [x] GitHub Actions
-
-- [x] System Tray
-
-- [x] Selection Speech Shortcut
-
-- [x] TikTok API
-
-- [x] Support More Languages and Speakers in Azure API
-
-- [x] Support Speech Synthesis Markup Language (SSML)
-
-- [x] Support Qwen TTS API
-
-## License
-
-Distributed under the MIT License. See `LICENSE` for more information.
-
-[![License][license-shield]][license-url]
-
-## Contact
-
-Mengqing - [@Telegram](https://t.me/mzfbwu/) - [@Email](mailto:c897611977@gmail.com)
-
-## Credits
-
-- [tts-vue](https://github.com/LokerL/tts-vue)
-
-## Acknowledgments
-
-- [Vue 3](https://vuejs.org/)
-
-- [UnoCSS](https://unocss.dev/)
-
-- [Pinia](https://pinia.vuejs.org/)
-
-- [Element Plus](https://element-plus.org/en-US/)
-
-- [Tauri](https://tauri.app/)
-
-- [Azure Cognitiveservices Speech](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/get-started-text-to-speech?tabs=windows%2Cterminal&pivots=programming-language-rest#synthesize-to-a-file)
-
-<!-- MARKDOWN LINKS & IMAGES -->
-<!-- https://www.markdownguide.org/basic-syntax/#reference-style-links -->
-
-[license-shield]: https://img.shields.io/github/license/ElmTran/praises
-[license-url]: https://github.com/ElmTran/praises/blob/master/LICENSE
+Contact: Mengqing · [Telegram](https://t.me/mzfbwu/) · [Email](mailto:c897611977@gmail.com)
