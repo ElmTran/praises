@@ -1,44 +1,35 @@
-use tauri::{ AppHandle, SystemTrayEvent };
-use crate::window::show_main_window;
-use crate::window::navigate_to_tab;
-use crate::constants::TabLocation;
+use crate::{constants::SETTINGS_ROUTE, event::NAVIGATE, window::show_main_window};
+use tauri::{
+    menu::MenuBuilder,
+    tray::{TrayIconBuilder, TrayIconEvent},
+    App, Emitter,
+};
 
-pub(crate) fn build() -> tauri::SystemTray {
-    use tauri::{ CustomMenuItem, SystemTray, SystemTrayMenu, SystemTrayMenuItem };
-
-    let quit = CustomMenuItem::new("quit".to_string(), "Quit");
-    let show = CustomMenuItem::new("show".to_string(), "Show");
-    let setting = CustomMenuItem::new("setting".to_string(), "Setting");
-
-    let menu = SystemTrayMenu::new()
-        .add_item(show)
-        .add_item(setting)
-        .add_native_item(SystemTrayMenuItem::Separator)
-        .add_item(quit);
-
-    SystemTray::new().with_menu(menu)
-}
-
-pub(crate) fn on_event(app: &AppHandle, event: SystemTrayEvent) {
-    use tauri::SystemTrayEvent::{ MenuItemClick, DoubleClick };
-    match event {
-        MenuItemClick { id, .. } => {
-            match id.as_str() {
-                "show" => {
-                    show_main_window(app);
-                }
-                "quit" => {
-                    app.exit(0);
-                }
-                "setting" => {
-                    navigate_to_tab(app, &TabLocation::Setting);
-                }
-                _ => {}
+pub fn build(app: &App) -> tauri::Result<()> {
+    let menu = MenuBuilder::new(app)
+        .text("show", "Show")
+        .text("setting", "Settings")
+        .separator()
+        .text("quit", "Quit")
+        .build()?;
+    TrayIconBuilder::new()
+        .icon(tauri::include_image!("icons/32x32.png"))
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "show" => show_main_window(app),
+            "setting" => {
+                show_main_window(app);
+                let _ = app.emit(NAVIGATE, SETTINGS_ROUTE);
             }
-        }
-        DoubleClick { .. } => {
-            show_main_window(app);
-        }
-        _ => {}
-    }
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::DoubleClick { .. } = event {
+                show_main_window(tray.app_handle());
+            }
+        })
+        .build(app)?;
+    Ok(())
 }

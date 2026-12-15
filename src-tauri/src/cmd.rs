@@ -1,18 +1,18 @@
-// Learn more about Tauri commands at https://tauri.app/v1/guides/features/command
-use crate::app::HANDLE;
-use crate::services::tts::{ azure, windows, msedge, tiktok, qwen };
-use crate::config;
-use crate::hotkeys;
-use tauri::Manager;
-use log::info;
+use crate::config::Settings;
+use crate::hotkeys::SelectionHotkey;
+use crate::services::tts::{azure, msedge, qwen, tiktok, windows, Speech};
+use std::time::Duration;
+use tauri::{ipc::Response, AppHandle, State};
 
 #[tauri::command]
 pub fn get_windows_devices() -> Result<Vec<windows::Device>, String> {
     windows::get_devices()
 }
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn convert(
+    settings: State<'_, Settings>,
     service: &str,
     text: &str,
     raw_ssml: bool,
@@ -20,56 +20,45 @@ pub async fn convert(
     language: &str,
     style: &str,
     role: &str,
-    rate: &str,
-    pitch: &str,
-    volume: &str,
-    model: Option<&str>
-) -> Result<Vec<u8>, String> {
-    info!(
-        "Converting {} to speech using service: {}",
-        if raw_ssml {
-            "SSML"
-        } else {
-            "text"
-        },
-        service
-    );
-    match service {
-        "msedge" => {
-            let mut tts = msedge::MsEdgeTTS::new(
-                text.to_string(),
-                speaker.to_string(),
-                language.to_string(),
-                rate.to_string(),
-                pitch.to_string(),
-                volume.to_string(),
-                raw_ssml
-            ).await;
-            tts.init_client().await;
-            tts.send().await;
-            tts.receive().await
+    rate: i32,
+    pitch: i32,
+    model: Option<&str>,
+) -> Result<Response, String> {
+    let request = async {
+        match service {
+            // The text client escapes markup, so only raw SSML uses the original transport.
+            "msedge" if raw_ssml => msedge::request(text).await,
+            "msedge" => msedge::synthesize(text, speaker, rate, pitch).await,
+            "azure" => {
+                let speech = Speech {
+                    text,
+                    raw_ssml,
+                    speaker,
+                    language,
+                    rate,
+                    pitch,
+                };
+                azure::request(&settings, speech.azure_ssml(style, role)).await
+            }
+            "tiktok" => tiktok::request(text, speaker).await,
+            "qwen" => qwen::request(&settings, text, speaker, model.unwrap_or("qwen-tts")).await,
+            _ => Err("Invalid service".to_string()),
         }
-        "azure" => {
-            azure::request(text, speaker, language, style, role, rate, pitch, raw_ssml).await
-        }
-        "tiktok" => { tiktok::request(text, speaker).await }
-        "qwen" => { 
-            let model = model.unwrap_or("qwen-tts");
-            qwen::request(text, speaker, model).await 
-        }
-        _ => Err("Invalid service".to_string()),
+    };
+    let audio = tokio::time::timeout(Duration::from_secs(120), request)
+        .await
+        .map_err(|_| format!("{service} TTS timed out"))??;
+    if audio.is_empty() {
+        return Err(format!("{service} TTS returned no audio"));
     }
+    Ok(Response::new(audio))
 }
 
 #[tauri::command]
-pub fn reload_store() {
-    let state = HANDLE.get().unwrap().state::<config::StoreWrapper>();
-    let mut store = state.0.lock().unwrap();
-    store.load().unwrap();
-}
-
-#[tauri::command]
-pub fn register_hotkey(shortcut: &str) {
-    info!("Registering hotkey: {}", shortcut);
-    hotkeys::register_shortcut_from_frontend(shortcut).unwrap();
+pub fn register_hotkey(
+    app: AppHandle,
+    hotkey: State<'_, SelectionHotkey>,
+    shortcut: &str,
+) -> Result<(), String> {
+    hotkey.replace(&app, shortcut)
 }

@@ -1,20 +1,16 @@
-// Prevents additional console window on Windows in release, DO NOT REMOVE!!
+// Prevents an additional console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
 mod cmd;
-mod tray;
 mod config;
-mod error;
-mod services;
-mod window;
 mod constants;
 mod event;
 mod hotkeys;
+mod services;
+mod tray;
+mod window;
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    app::AppBuidler::build().await?.run();
-
-    Ok(())
+fn main() -> tauri::Result<()> {
+    app::run()
 }

@@ -1,4 +1,4 @@
-use serde::{ Deserialize, Serialize };
+use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct Device {
@@ -7,10 +7,8 @@ pub struct Device {
 }
 
 pub fn get_devices() -> Result<Vec<Device>, String> {
-    let mut devices = Vec::new();
-    devices.push(Device {
+    Ok(vec![Device {
         label: "Default".to_string(),
         value: "default".to_string(),
-    });
-    Ok(devices)
+    }])
 }

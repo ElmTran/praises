@@ -1,91 +1,92 @@
 import { reactive, ref } from "vue";
 import { defineStore } from "pinia";
-import { configStore } from "./config.ts";
-import { setupI18n } from "../locales";
-import { invoke } from "@tauri-apps/api";
-import { unregisterAll } from "@tauri-apps/api/globalShortcut";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { ElMessage } from "element-plus";
+import { $t, setupI18n, type SupportedLanguagesType } from "../locales";
+import { initStore, persist } from "./config";
 
-type SupportedLanguagesType = "en-US" | "zh-CN";
-type TemplateOption = {
-  value: {
-    language: string;
-    speaker: string;
-    style: string;
-    role: string;
-    rate: number;
-    pitch: number;
-  };
-  name: string;
+export type VoiceSettings = {
+  language: string;
+  speaker: string;
+  style: string;
+  role: string;
+  rate: number;
+  pitch: number;
 };
 
+type Template = { name: string; value: VoiceSettings };
+
 export const useSettingStore = defineStore("setting", () => {
-  const azure = reactive({
-    region: "",
-    subscription: "",
-  });
-  const qwen = reactive({
-    apiKey: "",
-  });
-  const autoplay = ref();
-  const ttsTemplate = ref<TemplateOption[]>([]);
-  const locale = ref<SupportedLanguagesType>("en-US");
-  const listeningKey = ref();
+  const azure = reactive({ region: "", subscription: "" });
+  const qwen = reactive({ apiKey: "" });
+  const autoplay = ref(false);
+  const ttsTemplate = ref<Template[]>([]);
+  const locale = ref<SupportedLanguagesType>(
+    navigator.language.startsWith("zh") ? "zh-CN" : "en-US",
+  );
+  const listeningKey = ref("");
 
   async function load() {
-    const endpoint: string | null =
-      await configStore.value.get("azure.endpoint");
-    azure.region = endpoint?.split(".")[0].split("https://")[1] || "";
-    azure.subscription =
-      (await configStore.value.get("azure.subscription")) || "";
-    qwen.apiKey = (await configStore.value.get("qwen.api_key")) || "";
-    autoplay.value = await configStore.value.get("tts.autoplay");
-    ttsTemplate.value = (await configStore.value.get("tts.template")) || [];
-    locale.value = (await configStore.value.get("locale")) || "en-US";
+    let loadFailed = false;
+    try {
+      const store = await initStore();
+      if (store) {
+        const endpoint = await store.get<string>("azure.endpoint");
+        azure.region = endpoint?.match(/^https:\/\/([\w-]+)\./)?.[1] ?? "";
+        azure.subscription =
+          (await store.get<string>("azure.subscription")) ?? "";
+        qwen.apiKey = (await store.get<string>("qwen.api_key")) ?? "";
+        autoplay.value = (await store.get<boolean>("tts.autoplay")) ?? false;
+        ttsTemplate.value = (await store.get<Template[]>("tts.template")) ?? [];
+        locale.value =
+          (await store.get<SupportedLanguagesType>("locale")) ?? locale.value;
+        listeningKey.value =
+          (await store.get<string>("hotkey_listen_to_selection")) ?? "";
+      }
+    } catch {
+      loadFailed = true;
+    }
     await setupI18n({ defaultLocale: locale.value });
-    listeningKey.value =
-      (await configStore.value.get("hotkey_listen_to_selection")) || "";
+    if (loadFailed) ElMessage.error($t("ui.loadFailed"));
   }
 
-  async function setAzureEndpoint() {
-    await configStore.value.set(
-      "azure.endpoint",
-      `https://${azure.region}.tts.speech.microsoft.com/cognitiveservices/v1`,
-    );
-    await configStore.value.save();
+  async function save(key: string, value: unknown) {
+    if (!isTauri()) return true;
+    try {
+      await persist(key, value);
+      return true;
+    } catch {
+      ElMessage.error($t("ui.saveFailed"));
+      return false;
+    }
   }
 
-  async function setAzureSubscription() {
-    await configStore.value.set("azure.subscription", azure.subscription);
-    await configStore.value.save();
+  async function setLocale(value: SupportedLanguagesType) {
+    if (await save("locale", value)) {
+      locale.value = value;
+      await setupI18n({ defaultLocale: value });
+    }
   }
 
-  async function setQwenApiKey() {
-    await configStore.value.set("qwen.api_key", qwen.apiKey);
-    await configStore.value.save();
+  async function setListeningKey(shortcut: string) {
+    if (shortcut === listeningKey.value) return;
+    try {
+      await invoke("register_hotkey", { shortcut });
+      if (await save("hotkey_listen_to_selection", shortcut)) {
+        listeningKey.value = shortcut;
+      } else {
+        await invoke("register_hotkey", { shortcut: listeningKey.value });
+      }
+    } catch {
+      ElMessage.error($t("ui.keyFailed"));
+    }
   }
 
-  async function setAutoplay() {
-    await configStore.value.set("tts.autoplay", autoplay.value);
-    await configStore.value.save();
-  }
-
-  async function setTtsTemplate(template: TemplateOption) {
-    ttsTemplate.value.push(template);
-    await configStore.value.set("tts.template", ttsTemplate.value);
-    await configStore.value.save();
-  }
-
-  async function setlocale() {
-    await configStore.value.set("locale", locale.value);
-    await configStore.value.save();
-    setupI18n({ defaultLocale: locale.value });
-  }
-
-  async function setListeningKey() {
-    await configStore.value.set("hotkey_listen_to_selection", listeningKey.value);
-    await configStore.value.save();
-    unregisterAll();
-    await invoke("register_hotkey", { shortcut: listeningKey.value });
+  async function addTemplate(template: Template) {
+    const updated = [...ttsTemplate.value, template];
+    if (!(await save("tts.template", updated))) return false;
+    ttsTemplate.value = updated;
+    return true;
   }
 
   return {
@@ -96,12 +97,9 @@ export const useSettingStore = defineStore("setting", () => {
     locale,
     listeningKey,
     load,
-    setAzureEndpoint,
-    setAzureSubscription,
-    setQwenApiKey,
-    setAutoplay,
-    setTtsTemplate,
-    setlocale,
+    save,
+    setLocale,
     setListeningKey,
+    addTemplate,
   };
 });

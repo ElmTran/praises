@@ -1,48 +1,25 @@
-use crate::app::HANDLE;
-use dirs::config_dir;
-use log::{ info, warn };
-use serde_json::{ json, Value };
-use std::sync::Mutex;
-use tauri::{ Manager, Wry };
-use tauri_plugin_store::{ Store, StoreBuilder };
+use std::sync::Arc;
+use tauri::{App, Manager, Wry};
+use tauri_plugin_store::{Store, StoreExt};
 
-pub struct StoreWrapper(pub Mutex<Store<Wry>>);
+pub type Settings = Arc<Store<Wry>>;
 
-pub fn init_config(app: &mut tauri::App) {
-    let config_path = config_dir().unwrap();
-    let config_path = config_path.join(app.config().tauri.bundle.identifier.clone());
-    let config_path = config_path.join(".config.dat");
-    info!("Load config from: {:?}", config_path);
-    let mut store = StoreBuilder::new(app.handle(), config_path).build();
-
-    match store.load() {
-        Ok(_) => info!("Config loaded"),
-        Err(e) => {
-            warn!("Config load error: {:?}", e);
-            info!("Config not found, creating new config");
+pub fn load(app: &App) -> Result<Settings, Box<dyn std::error::Error>> {
+    // The v1 file is already a JSON object. Keep its absolute config path rather
+    // than letting the v2 plugin resolve a relative path under appDataDir.
+    let path = app.path().app_config_dir()?.join(".config.dat");
+    let store = app.store_builder(&path).disable_auto_save().build()?;
+    if store.is_empty() {
+        // The plugin's builder ignores initial read errors. Do not overwrite an
+        // unreadable existing configuration with first-run defaults.
+        if path.try_exists()? {
+            store.reload()?;
+        }
+        if store.is_empty() {
+            store.set("init", true);
+            store.set("hotkey_listen_to_selection", "");
+            store.save()?;
         }
     }
-    app.manage(StoreWrapper(Mutex::new(store)));
-}
-
-pub fn get(key: &str) -> Option<Value> {
-    let state = HANDLE.get().unwrap().state::<StoreWrapper>();
-    let store = state.0.lock().unwrap();
-    match store.get(key) {
-        Some(value) => Some(value.clone()),
-        None => None,
-    }
-}
-
-pub fn set<T: serde::ser::Serialize>(key: &str, value: T) {
-    let state = HANDLE.get().unwrap().state::<StoreWrapper>();
-    let mut store = state.0.lock().unwrap();
-    store.insert(key.to_string(), json!(value)).unwrap();
-    store.save().unwrap();
-}
-
-pub fn is_first_run() -> bool {
-    let state = HANDLE.get().unwrap().state::<StoreWrapper>();
-    let store = state.0.lock().unwrap();
-    store.is_empty()
+    Ok(store)
 }

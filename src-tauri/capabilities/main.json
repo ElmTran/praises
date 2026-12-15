@@ -1,0 +1,25 @@
+{
+    "$schema": "../gen/schemas/desktop-schema.json",
+    "identifier": "main",
+    "description": "Title bar, native events, shared settings and user-selected audio exports.",
+    "windows": ["main"],
+    "permissions": [
+        "core:window:allow-start-dragging",
+        "core:window:allow-internal-toggle-maximize",
+        "core:window:allow-minimize",
+        "core:window:allow-toggle-maximize",
+        "core:window:allow-is-maximized",
+        "core:window:allow-hide",
+        "core:window:allow-close",
+        "core:event:allow-listen",
+        "core:event:allow-unlisten",
+        "core:path:allow-resolve-directory",
+        "core:path:allow-join",
+        "store:allow-get-store",
+        "store:allow-get",
+        "store:allow-set",
+        "store:allow-save",
+        "dialog:allow-save",
+        "fs:allow-write-file"
+    ]
+}

@@ -1,7 +1,2 @@
-use strum_macros::{ AsRefStr, Display };
-
-#[derive(AsRefStr, Display)]
-pub enum ClientEvent {
-    Navigate,
-    PlayAudio,
-}
+pub const NAVIGATE: &str = "Navigate";
+pub const PLAY_AUDIO: &str = "PlayAudio";

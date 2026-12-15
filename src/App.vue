@@ -1,30 +1,32 @@
+<script setup lang="ts">
+import { onUnmounted } from "vue";
+import { isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { useRouter } from "vue-router";
+import TitleBar from "./components/TitleBar/index.vue";
+import { useTtsStore } from "./store/tts";
+
+const router = useRouter();
+const tts = useTtsStore();
+if (isTauri()) {
+  const navigation = listen<string>("Navigate", ({ payload }) =>
+    router.push(payload),
+  );
+  const selection = listen<string>("PlayAudio", ({ payload }) =>
+    tts.convert(payload),
+  );
+  onUnmounted(() => {
+    navigation.then((stop) => stop());
+    selection.then((stop) => stop());
+  });
+}
+</script>
+
 <template>
   <TitleBar />
-  <div id="app" class="app">
-    <el-container class="container">
-      <SideBar />
-      <el-container class="main">
-        <router-view />
-      </el-container>
-    </el-container>
-  </div>
+  <router-view v-slot="{ Component }">
+    <KeepAlive include="SpeechStudio">
+      <component :is="Component" />
+    </KeepAlive>
+  </router-view>
 </template>
-<style scoped lang="scss">
-.app {
-  position: fixed;
-  top: 30px;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  .container {
-    padding: 0 10px;
-    .main {
-      display: flex;
-      flex-direction: column;
-      flex: 1;
-      overflow: auto;
-      height: calc(100vh - 26px);
-    }
-  }
-}
-</style>

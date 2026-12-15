@@ -1,63 +1,50 @@
-use crate::app::HANDLE;
-use crate::config::{ get, set };
-use crate::event::ClientEvent;
-use tauri::{ AppHandle, GlobalShortcutManager, Manager };
-use log::{ info, warn };
+use crate::event::PLAY_AUDIO;
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
-fn register<F>(app_handle: &AppHandle, name: &str, handler: F, key: &str) -> Result<(), String>
-    where F: Fn() + Send + 'static
-{
-    let hotkey = {
-        if key.is_empty() {
-            match get(name) {
-                Some(v) => {
-                    info!("Loaded hotkey: {} for {}", v, name);
-                    v.as_str().unwrap().to_string()
-                }
-                None => {
-                    set(name, "");
-                    String::new()
-                }
-            }
+#[derive(Default)]
+pub struct SelectionHotkey(Mutex<Option<Shortcut>>);
+
+impl SelectionHotkey {
+    pub fn replace(&self, app: &AppHandle, shortcut: &str) -> Result<(), String> {
+        let shortcut = shortcut.trim();
+        let next = if shortcut.is_empty() {
+            None
         } else {
-            key.to_string()
-        }
-    };
-
-    if !hotkey.is_empty() {
-        match app_handle.global_shortcut_manager().register(hotkey.as_str(), handler) {
-            Ok(()) => {
-                info!("Registered global shortcut: {} for {}", hotkey, name);
-            }
-            Err(e) => {
-                warn!("Failed to register global shortcut: {} {:?}", hotkey, e);
-                return Err(e.to_string());
-            }
+            Some(shortcut.parse::<Shortcut>().map_err(|e| e.to_string())?)
         };
-    }
-    Ok(())
-}
+        let mut current = self.0.lock().map_err(|e| e.to_string())?;
+        if next == *current {
+            return Ok(());
+        }
 
-fn listen_to_selection() {
-    use selection::get_text;
-    let text = get_text();
-    let window = HANDLE.get().unwrap().get_window("main").unwrap();
-    if !text.is_empty() {
-        info!("Listening to selection: {}", text);
-        let _ = window.emit(ClientEvent::PlayAudio.as_ref(), text);
+        // Keep the old binding if another application owns the requested key.
+        let manager = app.global_shortcut();
+        if let Some(key) = next {
+            manager
+                .on_shortcut(key, |app, _, event| {
+                    if event.state == ShortcutState::Pressed {
+                        let app = app.clone();
+                        tauri::async_runtime::spawn_blocking(move || {
+                            let text = selection::get_text();
+                            if !text.is_empty() {
+                                let _ = app.emit(PLAY_AUDIO, text);
+                            }
+                        });
+                    }
+                })
+                .map_err(|e| e.to_string())?;
+        }
+        if let Some(previous) = *current {
+            if let Err(error) = manager.unregister(previous) {
+                if let Some(key) = next {
+                    let _ = manager.unregister(key);
+                }
+                return Err(error.to_string());
+            }
+        }
+        *current = next;
+        Ok(())
     }
-}
-
-pub fn register_shortcut(shortcut: &str) -> Result<(), String> {
-    let app_handle = HANDLE.get().unwrap();
-    match shortcut {
-        "all" => register(app_handle, "hotkey_listen_to_selection", listen_to_selection, "")?,
-        _ => {}
-    }
-    Ok(())
-}
-
-pub fn register_shortcut_from_frontend(shortcut: &str) -> Result<(), String> {
-    let app_handle = HANDLE.get().unwrap();
-    register(app_handle, "hotkey_listen_to_selection", listen_to_selection, shortcut)
 }
